@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>小型船舶 ツール集</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#0f1c2c;color:#dbe7f3;font:15px/1.6 system-ui,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif}
+[hidden]{display:none!important}
+a{color:#5fd4ff;text-decoration:none;word-break:break-all}
+a:hover{text-decoration:underline}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+.app{display:flex;height:100vh;height:100dvh;overflow:hidden;position:relative}
+
+/* サイドメニュー */
+#side{width:280px;flex:none;background:#0a1521;border-right:1px solid #2b4a63;overflow-y:auto}
+body.collapsed #side{display:none}
+#menu{padding:12px 10px 24px}
+#menu h1{font-size:1rem;margin:4px 6px 12px}
+details{margin-bottom:6px}
+summary{cursor:pointer;font-weight:700;padding:8px 10px;border-radius:6px;background:#1c3a52}
+.item,.home{display:block;padding:8px 10px 8px 16px;margin-top:2px;border-radius:6px;color:#dbe7f3;border-left:3px solid transparent}
+.home{font-weight:700;margin-bottom:6px;padding-left:10px}
+.item:hover,.home:hover{background:#1c3a52;text-decoration:none}
+.item.active,.home.active{background:#24506d;border-left-color:#5fd4ff}
+.item b{display:block;word-break:break-all}
+.item small{display:block;opacity:.8}
+
+/* メイン */
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#08121e;border-bottom:1px solid #2b4a63}
+.top button{background:#1c3a52;color:inherit;border:1px solid #2b4a63;border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer}
+.top button:hover{background:#24506d}
+.title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+.top a{white-space:nowrap;font-size:.9rem}
+#view{flex:1;min-height:0}
+#frame{display:block;width:100%;height:100%;border:0;background:#fff}
+.panel{height:100%;overflow:auto;padding:20px 16px}
+.box{max-width:960px;margin:0 auto}
+.box h2{font-size:1.2rem;margin:0 0 12px}
+.wrap{overflow-x:auto;background:#142437;border:1px solid #2b4a63;border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:420px}
+th,td{border:1px solid #2b4a63;padding:10px 12px;text-align:left;vertical-align:middle}
+thead th{background:#1e506f;white-space:nowrap}
+td.grp{background:#1c3a52;font-weight:700;text-align:center;white-space:nowrap;width:6em}
+td b,td small{display:block}
+td small{opacity:.85;margin-top:2px}
+.btn{display:inline-block;margin-top:8px;padding:8px 18px;border-radius:999px;background:#24506d;border:1px solid #2b4a63;color:#fff}
+
+@media(max-width:720px){
+  #side{position:absolute;z-index:10;top:0;bottom:0;left:0;box-shadow:2px 0 8px rgba(0,0,0,.5)}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav id="side" aria-label="メニュー"><div id="menu"></div></nav>
+  <main>
+    <div class="top">
+      <button id="toggle" type="button" aria-label="メニューの開閉" aria-expanded="true">☰</button>
+      <button id="back" type="button" hidden>← ポータルに戻る</button>
+      <div class="title" id="title">小型船舶 ツール集</div>
+      <a id="open" href="#" target="_blank" rel="noopener" hidden>新しいタブで開く ↗</a>
+    </div>
+    <div id="view">
+      <section class="panel" id="home"><div class="box">
+        <h2>ツール一覧</h2>
+        <div class="wrap"><table>
+          <thead><tr><th>グループ</th><th>リポジトリ名またはURL ／ 説明</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table></div>
+      </div></section>
+      <section class="panel" id="ext" hidden><div class="box">
+        <h2 id="extTitle"></h2>
+        <p>このサイトは外部サイトのため、ページ内(サンドボックス)では表示せず、新しいタブで開きます。</p>
+        <a class="btn" id="extLink" href="#" target="_blank" rel="noopener">新しいタブで開く ↗</a>
+      </div></section>
+      <iframe id="frame" title="ツール表示" hidden
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
+        referrerpolicy="no-referrer"></iframe>
+    </div>
+  </main>
+</div>
+
+<script>
+// ツールが置かれているサイト(portal の Worker)
+const BASE = "https://portal.inspection-craft.workers.dev/";
+
+// [グループ, フォルダ名またはURL, 説明]  ※http(s)://で始まる行は外部サイト扱い(新しいタブ)
+const DATA = [
+["速力・出力・航行区域","boat-simulator.html","適正出力オーバーパワー判定"],
+["速力・出力・航行区域","max_speed","最強速力計算"],
+["速力・出力・航行区域","Suddenstart","急発進防止装置"],
+["速力・出力・航行区域","highspeed","高速艇判定"],
+["航行区域","article7_simulator","航行区域選択"],
+["航行区域","jci_links_final","主航行区域検索"],
+["航行区域","maplink","用航行区域白地図プロッティング"],
+["復原性・定員","stability_simulator","定員算定"],
+["復原性・定員","appendix2_6_simulator","ミニボート復原性"],
+["復原性・定員","annex_2_2_stability","2-2復原性"],
+["復原性・定員","outboard_freeboard","船外機交換に伴う最大搭載人員の算定に..."],
+["装備・法定備品","ship_light","灯火類"],
+["装備・法定備品","anchor","係船索アンカーロープ種類選択"],
+["装備・法定備品","radio_equipment","無線設備"],
+["装備・法定備品","rinjikaikou","臨時検査－回航用追加法定備品"],
+["装備・法定備品","ul","水上オートバイ用UL承認ジャケット"],
+["安全義務","anzenven","安全設備等(知床関係)義務化 — ベン図"],
+["安全義務","ikada","事業船のいかだ申告"],
+["安全義務","loetemp","安全規則細則附属書16_低水温水域マップ"],
+["安全義務","flush_hatch_drain","フラッシュハッチコーミング面積、放水..."],
+["登録事務","jci_fee_tables","検査機構手数料"],
+["登録事務","deadline","登録の是正期限"],
+["登録事務","inspection_target","検査対象"],
+["登録事務","Grosstonnage","20ton以下船舶の総トン数計算"],
+["強度試験棟","droptest","落下試験"],
+["強度試験棟","frp_strength","15m未満板厚強度判定"],
+["強度試験棟","dammyweight","安全規則附属書[7]浮沈性安定性で用いる..."],
+["Communication","Exercise","動画の紹介、メモ"],
+["Communication","cryptotool","汎用ローカルファイル暗号・復号化tool"],
+["Communication","toolcreatelec","tool作成レク"]
+];
+
+const items = DATA.map(([g, r, d]) => {
+  const ext = /^https?:\/\//.test(r);
+  // 「.html」で終わる名前は、末尾のスラッシュを付けない
+  const url = ext ? r : BASE + r + (/\.html?$/.test(r) ? "" : "/");
+  return {g, id: ext ? "fee" : r, name: r, desc: d, ext, url};
+});
+const groups = [...new Set(items.map(i => i.g))];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const label = i => i.ext ? "検査機構 手数料ページ" : i.name;
+const frame = $("frame"), menu = $("menu");
+
+// サイドメニュー
+menu.innerHTML = '<h1>小型船舶 ツール集</h1><a class="home" href="#" data-id="">🏠 一覧</a>' +
+  groups.map(g => '<details open><summary>' + esc(g) + '</summary>' +
+    items.filter(i => i.g === g).map(i =>
+      '<a class="item" href="#' + encodeURIComponent(i.id) + '" data-id="' + esc(i.id) + '"><b>' +
+      esc(label(i)) + '</b><small>' + esc(i.desc) + '</small></a>').join("") +
+    '</details>').join("");
+
+// 一覧表(同じグループのセルを縦に結合)
+$("tbody").innerHTML = groups.map(g => {
+  const list = items.filter(i => i.g === g);
+  return list.map((i, k) => '<tr>' +
+    (k ? '' : '<td class="grp" rowspan="' + list.length + '">' + esc(g) + '</td>') +
+    '<td><b><a href="#' + encodeURIComponent(i.id) + '">' + esc(i.name) + '</a></b><small>' + esc(i.desc) + '</small></td></tr>'
+  ).join("");
+}).join("");
+
+// 表示の切り替え
+function show(which) {
+  $("home").hidden = which !== "home";
+  $("ext").hidden = which !== "ext";
+  frame.hidden = which !== "frame";
+}
+function setCollapsed(c) {
+  document.body.classList.toggle("collapsed", c);
+  $("toggle").setAttribute("aria-expanded", String(!c));
+}
+const narrow = () => matchMedia("(max-width:720px)").matches;
+
+function route() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const it = items.find(i => i.id === id);
+  menu.querySelectorAll("a[data-id]").forEach(a => a.classList.toggle("active", a.dataset.id === (it ? it.id : "")));
+  const open = $("open");
+  if (!it) {
+    $("title").textContent = "小型船舶 ツール集";
+    open.hidden = true; $("back").hidden = true;
+    frame.removeAttribute("src");   // 一覧に戻ったら、読み込み済みのツールを手放す
+    show("home"); return;
+  }
+  $("title").textContent = it.g + "｜" + it.desc;
+  open.href = it.url; open.hidden = false; $("back").hidden = false;
+  if (it.ext) {
+    frame.removeAttribute("src");
+    $("extTitle").textContent = it.desc; $("extLink").href = it.url; show("ext");
+  } else {
+    if (frame.getAttribute("src") !== it.url) frame.src = it.url;
+    show("frame");
+  }
+  if (narrow()) setCollapsed(true);
+}
+
+$("back").addEventListener("click", () => { location.hash = ""; });
+$("toggle").addEventListener("click", () => setCollapsed(!document.body.classList.contains("collapsed")));
+window.addEventListener("hashchange", route);
+if (narrow()) setCollapsed(true);
+route();
+</script>
+</body>
+</html>
